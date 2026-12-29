@@ -4,3 +4,4 @@ dist/
 test-results/
 screenshots/
 dist-artifact/
+firmware/build/
