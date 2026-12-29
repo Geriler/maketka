@@ -4,6 +4,7 @@
  */
 
 import type { Component, Scene } from "../model/types";
+import { arduino } from "./arduino";
 import { battery } from "./battery";
 import { button } from "./button";
 import { capacitor } from "./capacitor";
@@ -43,6 +44,7 @@ export const PARTS: { [K in Component["type"]]: PartDef<ComponentOf<K>> } = {
   relay,
   chip,
   display,
+  arduino,
 };
 
 /** Название вывода: «база», «2 MID», «COM»… (по умолчанию «вывод N»). */

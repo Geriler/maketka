@@ -46,7 +46,7 @@ export interface ToolDef<C extends Component = Component, S = any> {
   /** Имя инструмента (data-tool): "tht", "cap"… */
   id: string;
   /** Группа кнопок на панели слева; без группы кнопки нет (инструмент скрыт). */
-  group?: "passive" | "semi" | "load" | "power" | "instruments" | "chips" | "kit";
+  group?: "passive" | "semi" | "load" | "power" | "instruments" | "chips" | "mcu" | "kit";
   /** Значок: содержимое <svg viewBox="0 0 30 18">. */
   icon: string;
   /** Подпись кнопки и всплывающая подсказка. */
@@ -206,6 +206,11 @@ export interface PartDef<C extends Component = Component> {
   visual?(c: C, sim: Simulation): Partial<Visual>;
   /** Переключить: тумблер, выход блока питания (кнопка data-act="toggle" в панели). */
   toggle?(c: C): void;
+  /**
+   * Своя кнопка панели (data-act): сброс контроллера, отправка в порт… input — значение поля,
+   * названного в data-input. true — сделано (панель перерисовать).
+   */
+  act?(c: C, act: string, sim: Simulation, input?: string): boolean;
   /** Кнопка без фиксации: нажатие указателем держит её замкнутой до отпускания (Simulation.held). */
   momentary?: boolean;
   /** Обычный щелчок переключает деталь (toggle), а не выделяет её. */

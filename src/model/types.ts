@@ -455,7 +455,22 @@ export interface Oscilloscope extends Base {
   hold?: boolean;
 }
 
-export type Component = Resistor | Lamp | Battery | Switch | Capacitor | Diode | Led | Transistor | Mosfet | PowerSupply | Multimeter | Oscilloscope | PushButton | Potentiometer | Relay | Chip | Display;
+/**
+ * Плата Arduino с настоящим контроллером AVR (эмулятор avr8js): Uno и Mega стоят на столе, к их
+ * гребёнкам — провода; Nano встаёт в макетку, как DIP-30 на 600 мил. Прошивка — Intel HEX.
+ */
+export interface Arduino extends Base {
+  type: "arduino";
+  board: "uno" | "nano" | "mega";
+  /** Прошивка — текст Intel HEX (как из Arduino IDE: «Скетч → Экспорт бинарного файла»). */
+  hex?: string;
+  /** Откуда прошивка: имя файла или встроенного примера. */
+  firmware?: string;
+  /** Плата подключена к компьютеру кабелем USB: питание 5 В оттуда. */
+  usb: boolean;
+}
+
+export type Component = Resistor | Lamp | Battery | Switch | Capacitor | Diode | Led | Transistor | Mosfet | PowerSupply | Multimeter | Oscilloscope | PushButton | Potentiometer | Relay | Chip | Display | Arduino;
 export type ComponentType = Component["type"];
 
 /** Конец провода: отверстие макетки или вывод свободно стоящей детали. */
@@ -652,6 +667,8 @@ export function footprintOf(c: Component): Footprint | undefined {
       return "TH3";
     case "display":
       return "DISP-10";
+    case "arduino":
+      return c.board === "nano" ? "DIPW-30" : undefined;
     case "chip":
       if (c.package === "SOT-23-5" || c.package === "SOT-23-6" || c.package === "SOT-143") return c.package;
       if (c.smd) return smdFootprintOf(c.def) ?? (SO_PINS.includes(c.pins) ? (`SO-${c.pins}` as Footprint) : undefined);

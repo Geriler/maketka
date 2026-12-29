@@ -2696,11 +2696,35 @@ export class App {
         this.renderInspector();
       });
     });
+    // Файл в поле панели (прошивка .hex): имя и текст — как правка поля
+    root.querySelectorAll<HTMLInputElement>("input[type=file][data-field]").forEach((inp) => {
+      inp.addEventListener("change", () => {
+        const file = inp.files?.[0];
+        if (!file) return;
+        void file.text().then((text) => {
+          this.applyField(`${inp.dataset.field!}Name`, file.name);
+          this.applyField(inp.dataset.field!, text);
+          this.inspectorHtml = "";
+          this.renderInspector();
+        });
+      });
+    });
     root.querySelectorAll<HTMLButtonElement>("[data-act]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = this.selected;
         const act = btn.dataset.act;
         if (!id) return;
+        // Своё действие детали (сброс контроллера, отправка в порт)
+        const own = this.component(id);
+        if (own && act && part(own).act) {
+          const input = btn.dataset.input ? root.querySelector<HTMLInputElement>(`#${btn.dataset.input}`) : null;
+          if (part(own).act!(own, act, this.sim, input?.value)) {
+            if (input) input.value = "";
+            this.inspectorHtml = "";
+            this.renderInspector();
+            return;
+          }
+        }
         if (act === "delete") this.remove(id);
         // Стереть ПЗУ — как правка поля: с отменой и сохранением
         if (act === "romClear") return this.applyField("rom:clear", "");

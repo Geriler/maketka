@@ -136,6 +136,8 @@ export class Avr {
   rxBytes = 0;
   private readonly flash: Uint16Array;
   private highCycles = new Map<string, Float64Array>();
+  private toggles = new Map<string, Uint32Array>();
+  private lastValues = new Map<string, number>();
   private lastChange = new Map<string, number>();
   private runStart = 0;
 
@@ -152,8 +154,15 @@ export class Avr {
       const port = new AVRIOPort(this.cpu, mega ? megaPort(name) : PORTS[name]);
       this.ports.set(name, port);
       this.highCycles.set(name, new Float64Array(8));
+      this.toggles.set(name, new Uint32Array(8));
+      this.lastValues.set(name, 0);
       this.lastChange.set(name, 0);
-      port.addListener((_v, prev) => this.integrate(name, prev));
+      port.addListener((value, prev) => {
+        this.integrate(name, prev);
+        const t = this.toggles.get(name)!;
+        for (let k = 0; k < 8; k++) if ((value ^ prev) & (1 << k)) t[k]++;
+        this.lastValues.set(name, value);
+      });
     }
     for (const cfg of mega ? megaTimers() : [timer0Config, timer1Config, timer2Config]) new AVRTimer(this.cpu, cfg);
     this.usart = new AVRUSART(this.cpu, mega ? { ...usart0Config, rxCompleteInterrupt: 2 * 25, dataRegisterEmptyInterrupt: 2 * 26, txCompleteInterrupt: 2 * 27 } : usart0Config, F_CPU);
@@ -200,6 +209,7 @@ export class Avr {
     this.runStart = cpu.cycles;
     for (const name of this.ports.keys()) {
       this.highCycles.get(name)!.fill(0);
+      this.toggles.get(name)!.fill(0);
       this.lastChange.set(name, cpu.cycles);
     }
     const end = cpu.cycles + Math.round(seconds * F_CPU);
@@ -207,7 +217,17 @@ export class Avr {
       avrInstruction(cpu);
       cpu.tick();
     }
-    for (const [name, port] of this.ports) this.integrate(name, (port as unknown as { lastValue: number }).lastValue);
+    for (const name of this.ports.keys()) this.integrate(name, this.lastValues.get(name)!);
+  }
+
+  /** Сколько раз вывод переключился за последний прогон (у ШИМ — много). */
+  toggleCount(port: string, bit: number): number {
+    return this.toggles.get(port)?.[bit] ?? 0;
+  }
+
+  /** Уровень выхода сейчас (в конце прогона). */
+  level(port: string, bit: number): boolean {
+    return !!((this.lastValues.get(port) ?? 0) & (1 << bit));
   }
 
   /** Вывод — выход (DDR = 1)? */
@@ -225,10 +245,7 @@ export class Avr {
   /** Доля времени в единице за последний прогон, 0…1. */
   duty(port: string, bit: number): number {
     const total = this.cpu.cycles - this.runStart;
-    if (total <= 0) {
-      const p = this.ports.get(port) as unknown as { lastValue: number } | undefined;
-      return p && p.lastValue & (1 << bit) ? 1 : 0;
-    }
+    if (total <= 0) return this.level(port, bit) ? 1 : 0;
     return Math.min(1, (this.highCycles.get(port)?.[bit] ?? 0) / total);
   }
 }
